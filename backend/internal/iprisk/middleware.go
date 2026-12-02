@@ -93,7 +93,20 @@ func machineCallback(method, path string) bool {
 func (m *Manager) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Set(anonymousManagerKey, m)
-		if m.emergencyDisabled || (c.Request.Method == http.MethodGet && c.FullPath() == "/health") || machineCallback(c.Request.Method, c.FullPath()) {
+		if m.emergencyDisabled || (c.Request.Method == http.MethodGet && c.FullPath() == "/health") {
+			c.Next()
+			return
+		}
+		rawTrustedIP := ippkg.GetTrustedClientIP(c)
+		if addr, parseErr := netip.ParseAddr(rawTrustedIP); parseErr == nil && addr.Zone() == "" {
+			addr = addr.Unmap()
+			if ban, banned := m.isPermanentlyBannedAddr(addr); banned {
+				m.recordPermanentBanHit(c, addr, ban)
+				reject(c, 403, 0)
+				return
+			}
+		}
+		if machineCallback(c.Request.Method, c.FullPath()) {
 			c.Next()
 			return
 		}
@@ -274,6 +287,40 @@ func (m *Manager) assess(ctx context.Context, p *policy, address netip.Addr, cat
 		return ban.Reason, max(int64(1), ban.ExpiresAt-time.Now().Unix()), nil
 	}
 	return "", 0, nil
+}
+
+func (m *Manager) recordPermanentBanHit(c *gin.Context, address netip.Addr, ban PermanentBan) {
+	if m == nil || m.redis == nil {
+		return
+	}
+	peer, _, _ := net.SplitHostPort(c.Request.RemoteAddr)
+	path := c.FullPath()
+	if path == "" {
+		path = c.Request.URL.Path
+	}
+	if path == "" {
+		path = "<static-or-unmatched>"
+	}
+	event := Event{
+		At:        time.Now().Unix(),
+		IP:        address.String(),
+		Network:   ban.Network,
+		Peer:      cleanText(peer, 128),
+		Method:    cleanText(c.Request.Method, 16),
+		Category:  authCategory(c.Request.Method, c.FullPath()),
+		Path:      cleanText(path, 256),
+		UserAgent: cleanText(c.Request.UserAgent(), 1024),
+		Status:    403,
+		Reason:    ban.Reason,
+		Decision:  "blocked",
+	}
+	cfg := DefaultConfig()
+	if p, err := m.snapshot(c.Request.Context()); err == nil && p != nil {
+		cfg = p.config
+	}
+	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 250*time.Millisecond)
+	defer cancel()
+	m.record(recordCtx, cfg, event)
 }
 
 func uaDenied(c Config, ua string) string {

@@ -32,6 +32,29 @@ func (s ipRiskStore) Save(ctx context.Context, c iprisk.Config) error {
 	return s.settings.settingRepo.Set(ctx, iprisk.SettingKey, string(raw))
 }
 
+func (s ipRiskStore) LoadPermanentBans(ctx context.Context) ([]iprisk.PermanentBan, error) {
+	raw, err := s.settings.settingRepo.GetValue(ctx, iprisk.PermanentBanSettingKey)
+	if errors.Is(err, ErrSettingNotFound) || raw == "" {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var bans []iprisk.PermanentBan
+	if err := json.Unmarshal([]byte(raw), &bans); err != nil {
+		return nil, err
+	}
+	return bans, nil
+}
+
+func (s ipRiskStore) SavePermanentBans(ctx context.Context, bans []iprisk.PermanentBan) error {
+	raw, err := json.Marshal(bans)
+	if err != nil {
+		return err
+	}
+	return s.settings.settingRepo.Set(ctx, iprisk.PermanentBanSettingKey, string(raw))
+}
+
 func (s *SettingService) IPRiskStore() iprisk.Store { return ipRiskStore{settings: s} }
 
 func (s *SettingService) IPRiskTrustedProxiesConfigured() bool {

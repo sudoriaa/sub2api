@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/authguard"
@@ -44,12 +45,15 @@ type Manager struct {
 	cancel            context.CancelFunc
 	startOnce         sync.Once
 	done              chan struct{}
+	permMu            sync.Mutex
+	permanent         atomic.Pointer[permanentBanSnapshot]
 }
 
 func New(store Store, client *redis.Client, geo serverless.CountryResolver, emergencyDisabled bool) *Manager {
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &Manager{ctx: ctx, cancel: cancel, done: make(chan struct{}), store: store, redis: client, geo: geo, emergencyDisabled: emergencyDisabled,
 		cached: compile(DefaultConfig())}
+	m.permanent.Store(&permanentBanSnapshot{})
 	// One bounded startup read; request handling never waits for configuration IO.
 	m.refresh(m.ctx, 0)
 	return m
@@ -93,6 +97,7 @@ func (m *Manager) Stop() {
 func (m *Manager) refresh(ctx context.Context, revision uint64) {
 	loadCtx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
+	m.refreshPermanentBans(loadCtx)
 	c, err := m.store.Load(loadCtx)
 	if err == nil {
 		c, err = NormalizeConfig(c)
@@ -570,6 +575,11 @@ func (m *Manager) Check(ctx context.Context, rawIP, ua string, auth bool) (Event
 		return Event{}, err
 	}
 	event := Event{IP: ip.String(), Network: riskNetwork(ip, p.config.IPv6Prefix), Decision: "allowed"}
+	if ban, banned := m.isPermanentlyBannedAddr(ip); banned {
+		event.Reason = ban.Reason
+		event.Decision = "blocked"
+		return event, nil
+	}
 	if m.emergencyDisabled || !p.config.Enabled {
 		event.Decision = "disabled"
 		return event, nil
