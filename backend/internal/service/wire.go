@@ -82,6 +82,7 @@ func ProvideAuthService(
 	affiliateService *AffiliateService,
 	userPlatformQuotaRepo UserPlatformQuotaRepository,
 	lottery *LotteryService,
+	mcpOAuthService *MCPOAuthService,
 ) *AuthService {
 	svc := NewAuthService(
 		entClient,
@@ -101,6 +102,9 @@ func ProvideAuthService(
 	svc.SetTencentCaptchaService(tencentCaptchaService)
 	svc.SetAliyunCaptchaService(aliyunCaptchaService)
 	svc.lottery = lottery
+	if mcpOAuthService != nil {
+		svc.SetMCPGrantRevoker(mcpOAuthService)
+	}
 	return svc
 }
 
@@ -284,6 +288,7 @@ func ProvideAccountUsageService(
 	identityCache IdentityCache,
 	tlsFPProfileService *TLSFingerprintProfileService,
 	openAIGatewayService *OpenAIGatewayService,
+	opsService *OpsService,
 ) *AccountUsageService {
 	service := NewAccountUsageService(
 		accountRepo,
@@ -299,11 +304,15 @@ func ProvideAccountUsageService(
 		tlsFPProfileService,
 	)
 	service.agentIdentityWS = openAIGatewayService
+	if opsService != nil {
+		service.opsMonitoring = opsService
+	}
 	return service
 }
 
 func ProvideAccountTestService(
 	accountRepo AccountRepository,
+	pelicanBank PelicanQuestionBankRepository,
 	geminiTokenProvider *GeminiTokenProvider,
 	claudeTokenProvider *ClaudeTokenProvider,
 	grokTokenProvider *GrokTokenProvider,
@@ -325,33 +334,12 @@ func ProvideAccountTestService(
 		cfg,
 		tlsFPProfileService,
 	)
+	service.pelicanBank = pelicanBank
 	service.agentIdentityWS = openAIGatewayService
 	service.SetOpenAIGatewayService(openAIGatewayService)
 	service.SetSettingService(settingService)
 	service.SetPluginManager(pluginManager)
-	if p, ok := httpUpstream.(AstraGatewayRuntimeProvider); ok {
-		p.SetAstraGatewayPreparer(service.prepareAstraGatewaySource)
-	}
-	settingService.SetAstraRoutingOnSaved(service.StartAstraAutomaticSetup)
-	if recorder, ok := httpUpstream.(AstraGatewayHistoryRecorder); ok {
-		if history, ok := settingService.settingRepo.(AstraGatewayHistoryRepository); ok {
-			recorder.SetAstraGatewayHistoryRecorder(func(row AstraGatewayHistoryRecord, passed bool) {
-				if row.Gateway == "" {
-					return
-				}
-				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-				defer cancel()
-				if err := history.RecordAstraGateway(ctx, row, passed); err != nil {
-					logger.L().Warn("astra gateway history persistence failed")
-				}
-			})
-		}
-	}
-	stopScheduling := service.startAstraAccountScheduling()
-	openAIGatewayService.stopAstraSetup = func() {
-		stopScheduling()
-		service.StopAstraAutomaticSetup()
-	}
+	openAIGatewayService.stopAstraSetup = service.startAstraAccountScheduling()
 	return service
 }
 
@@ -1042,17 +1030,22 @@ func ProvideAPIKeyServiceWithGroupProtection(
 	userSubRepo UserSubscriptionRepository, userGroupRateRepo UserGroupRateRepository,
 	cache APIKeyCache, cfg *config.Config, billingCacheService *BillingCacheService,
 	concurrencyService *ConcurrencyService, authority RegionalAuthAuthority,
-	autoCredit AutoCreditRepository, protection *GroupAntiDistillationService,
+	autoCredit AutoCreditRepository, protection *GroupAntiDistillationService, settings SettingRepository,
+	teams *TeamService, sites *SubsiteService,
 ) (*APIKeyService, error) {
 	svc, err := ProvideAPIKeyService(apiKeyRepo, userRepo, groupRepo, userSubRepo, userGroupRateRepo, cache, cfg, billingCacheService, concurrencyService, authority, autoCredit)
 	if err == nil {
+		svc.SetCollaboration(teams, sites)
 		svc.groupAntiDistillation = protection
+		svc.SetGroupPolicy(NewSettingService(settings, nil))
 	}
 	return svc, err
 }
 
 // ProviderSet is the Wire provider set for all services
 var ProviderSet = wire.NewSet(
+	ProvideTeamService,
+	NewSubsiteService,
 	ProvideQQBotService,
 	ProvideAutoCreditEmailWorker,
 	ProvideAccountPerformanceService,
@@ -1065,6 +1058,7 @@ var ProviderSet = wire.NewSet(
 	ProvideAPIKeyServiceWithGroupProtection,
 	NewGroupAntiDistillationService,
 	NewSecurityPenaltyService,
+	NewMCPOAuthService,
 	ProvideAPIKeyAuthCacheInvalidator,
 	ProvideAuthCacheInvalidationWorker,
 	NewGroupService,
@@ -1107,7 +1101,7 @@ var ProviderSet = wire.NewSet(
 	NewAntigravityOAuthService,
 	ProvideOAuthRefreshAPI,
 	ProvideGeminiTokenProvider,
-	NewGeminiMessagesCompatService,
+	ProvideGeminiMessagesCompatService,
 	ProvideAntigravityTokenProvider,
 	ProvideGrokTokenProvider,
 	ProvideOpenAITokenProvider,
@@ -1140,7 +1134,7 @@ var ProviderSet = wire.NewSet(
 	ProvideAccountOpsService,
 	NewOpenAIReloginService,
 	ProvideAccountTokenGuardV2Service,
-	NewEmailService,
+	ProvideEmailService,
 	NewNotificationEmailService,
 	ProvideEmailQueueService,
 	NewTurnstileService,
@@ -1412,5 +1406,13 @@ func ProvideAccountPerformanceService(repo AccountPerformanceRepository, cfg *co
 	if cfg.RunsBackgroundJobs() {
 		s.Start()
 	}
+	return s
+}
+
+func ProvideGeminiMessagesCompatService(accountRepo AccountRepository, groupRepo GroupRepository, cache GatewayCache,
+	snapshot *SchedulerSnapshotService, tokens *GeminiTokenProvider, limits *RateLimitService,
+	upstream HTTPUpstream, antigravity *AntigravityGatewayService, cfg *config.Config, openAI *OpenAIGatewayService) *GeminiMessagesCompatService {
+	s := NewGeminiMessagesCompatService(accountRepo, groupRepo, cache, snapshot, tokens, limits, upstream, antigravity, cfg)
+	s.upstreamBridge = openAI
 	return s
 }

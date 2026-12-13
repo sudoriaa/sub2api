@@ -1,3 +1,12 @@
+import colors from 'tailwindcss/colors.js'
+
+const themedScale = (name, fallback) => Object.fromEntries(
+  Object.entries(fallback).map(([shade, hex]) => {
+    const rgb = hex.slice(1).match(/.{2}/g).map(channel => parseInt(channel, 16)).join(' ')
+    return [shade, `rgb(var(--c-${name}-${shade}, ${rgb}) / <alpha-value>)`]
+  })
+)
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{vue,js,ts,jsx,tsx}'],
@@ -5,80 +14,45 @@ export default {
   theme: {
     extend: {
       colors: {
-        // 主色调 - 二次元简约樱花粉
-        primary: {
-          50: '#fff1f5',
-          100: '#ffe1eb',
-          200: '#fbd5e2',
-          300: '#f9a8c4',
-          400: '#f68ab0',
-          500: '#f4729b',
-          600: '#e55b87',
-          700: '#d64576',
-          800: '#b33460',
-          900: '#8f294d',
-          950: '#4f1328'
-        },
-        // 辅助色 - 二次元清透浅天蓝
-        accent: {
-          50: '#eef8ff',
-          100: '#dcf0ff',
-          200: '#cde9fd',
-          300: '#9cd4fb',
-          400: '#7cc2f8',
-          500: '#5eb5f7',
-          600: '#42a3ee',
-          700: '#2084d4',
-          800: '#1a6bb0',
-          900: '#18548c',
-          950: '#122f4d'
-        },
-        // 深色模式背景 - 干净纯色靛蓝灰
-        dark: {
-          50: '#f4f7fc',
-          100: '#e8edf7',
-          200: '#d0d8e8',
-          300: '#a5b0c7',
-          400: '#7e8aa8',
-          500: '#535f80',
-          600: '#37405c',
-          700: '#2a3147',
-          800: '#1b1f2e',
-          900: '#171b28',
-          950: '#141722'
-        }
+        primary: themedScale('primary', colors.teal),
+        gray: themedScale('neutral', colors.gray),
+        accent: themedScale('neutral', colors.slate),
+        dark: themedScale('neutral', colors.slate)
       },
       fontFamily: {
         sans: [
-          'PingFang SC',
-          'Hiragino Sans GB',
-          'Microsoft YaHei',
-          'Segoe UI',
+          'var(--font-sans, system-ui)',
           'system-ui',
           '-apple-system',
           'BlinkMacSystemFont',
+          'Segoe UI',
           'Roboto',
           'Helvetica Neue',
           'Arial',
+          'PingFang SC',
+          'Hiragino Sans GB',
+          'Microsoft YaHei',
           'sans-serif'
         ],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
       },
       boxShadow: {
-        glass: '0 2px 8px rgba(37, 43, 59, 0.05)',
-        'glass-sm': '0 1px 3px rgba(37, 43, 59, 0.04)',
-        glow: '0 1px 3px rgba(244, 114, 155, 0.16)',
-        'glow-lg': '0 2px 10px rgba(244, 114, 155, 0.2)',
-        card: '0 1px 2px rgba(37, 43, 59, 0.04)',
-        'card-hover': '0 2px 8px rgba(37, 43, 59, 0.06)',
-        'inner-glow': 'inset 0 1px 0 rgba(255, 255, 255, 0.6)'
+        glass: '0 8px 32px rgba(0, 0, 0, 0.08)',
+        'glass-sm': '0 4px 16px rgba(0, 0, 0, 0.06)',
+        glow: '0 0 20px rgb(var(--c-primary-500) / 0.25)',
+        'glow-lg': '0 0 40px rgb(var(--c-primary-500) / 0.35)',
+        card: '0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06)',
+        'card-hover': '0 10px 40px rgba(0, 0, 0, 0.08)',
+        'inner-glow': 'inset 0 1px 0 rgba(255, 255, 255, 0.1)'
       },
       backgroundImage: {
-        'gradient-radial': 'none',
-        'gradient-primary': 'none',
-        'gradient-dark': 'none',
-        'gradient-glass': 'none',
-        'mesh-gradient': 'none'
+        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
+        'gradient-primary': 'linear-gradient(135deg, rgb(var(--c-primary-500)) 0%, rgb(var(--c-primary-600)) 100%)',
+        'gradient-dark': 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+        'gradient-glass':
+          'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)',
+        'mesh-gradient':
+          'radial-gradient(at 40% 20%, rgb(var(--c-primary-500) / 0.12) 0px, transparent 50%), radial-gradient(at 80% 0%, rgb(var(--c-primary-400) / 0.08) 0px, transparent 50%), radial-gradient(at 0% 50%, rgb(var(--c-primary-500) / 0.08) 0px, transparent 50%)'
       },
       animation: {
         'fade-in': 'fadeIn 0.3s ease-out',
@@ -116,8 +90,8 @@ export default {
           '100%': { backgroundPosition: '200% 0' }
         },
         glow: {
-          '0%': { boxShadow: '0 0 0 1px rgba(244, 114, 155, 0.25)' },
-          '100%': { boxShadow: '0 0 0 2px rgba(244, 114, 155, 0.4)' }
+          '0%': { boxShadow: '0 0 20px rgb(var(--c-primary-500) / 0.25)' },
+          '100%': { boxShadow: '0 0 30px rgb(var(--c-primary-500) / 0.4)' }
         }
       },
       backdropBlur: {

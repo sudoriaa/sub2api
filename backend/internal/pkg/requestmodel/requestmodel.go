@@ -136,10 +136,12 @@ func jsonBodyModelCandidates(body []byte) (topLevel, session []string) {
 	return topLevel, session
 }
 
+// appendModelCandidate 把一个键值对的模型候选追加到 out。
+// 返回值必须独立拥有字符串：候选由请求体切片派生，直接保留会钉住整份请求字节。
 func appendModelCandidate(out []string, key, value gjson.Result) []string {
 	if value.Type == gjson.String && strings.EqualFold(key.String(), "model") {
 		if model := strings.TrimSpace(value.String()); model != "" {
-			return append(out, model)
+			return append(out, strings.Clone(model))
 		}
 	}
 	return out

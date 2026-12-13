@@ -20,6 +20,13 @@ export interface PelicanQuestionGeneratorKey {
   available: boolean
 }
 
+export type PelicanQuestionEntry = Pick<PelicanQuestion, 'id' | 'prompt' | 'criteria'>
+
+export interface PelicanQuestionBank {
+  revision: number
+  questions: PelicanQuestionEntry[]
+}
+
 export interface PelicanGroupTestConfig {
   prompt_mode?: 'custom' | 'random'
   pelican_question?: PelicanQuestion
@@ -167,7 +174,19 @@ export async function updateShowcaseSettings(settings: PelicanShowcaseSettings):
   return data
 }
 
+export async function getQuestionBank(): Promise<PelicanQuestionBank> {
+  const { data } = await apiClient.get<PelicanQuestionBank>('/admin/pelican-question-bank')
+  return data
+}
+
+export async function updateQuestionBank(bank: PelicanQuestionBank): Promise<PelicanQuestionBank> {
+  const { data } = await apiClient.put<PelicanQuestionBank>('/admin/pelican-question-bank', bank)
+  return data
+}
+
 export const pelicanTestsAPI = {
+  getQuestionBank,
+  updateQuestionBank,
   listPlans,
   listGeneratorKeys,
   createPlan,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/requesttiming"
 	"net/http"
 	"strings"
@@ -183,6 +184,17 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		// authenticated key and must remain available after the completed
 		// generation consumes the key's remaining balance.
 		skipBilling := IsGatewayUsagePath(c.Request.URL.Path) || metadataReadRequest || isAsyncImageTaskRead(c.Request.Method, c.Request.URL.Path)
+		if cfg.RunMode != config.RunModeSimple && !skipBilling && apiKey.GroupID != nil && apiKey.Group != nil && !apiKey.Group.IsSubscriptionType() {
+			terms, termsErr := apiKeyService.CaptureAgentBillingTerms(c.Request.Context(), apiKey.User.ID, *apiKey.GroupID)
+			if termsErr != nil {
+				AbortWithError(c, http.StatusServiceUnavailable, "AGENT_PRICING_UNAVAILABLE", "Could not confirm the request price")
+				return
+			}
+			requestKey := *apiKey
+			requestKey.AgentPricing = terms
+			apiKey = &requestKey
+			c.Request = c.Request.WithContext(service.WithAgentBillingTerms(c.Request.Context(), terms))
+		}
 
 		// ── 4. SimpleMode → early return ─────────────────────────────
 
@@ -319,6 +331,8 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 // Only initial authentication classifies unknown credentials for abuse tracking.
 func abortAPIKeyLookupError(c *gin.Context, err error, anonymousGuard *service.APIKeyService) {
 	switch {
+	case errors.Is(err, service.ErrAPIKeyPrimaryGroupRequired), errors.Is(err, service.ErrAPIKeyGroupPolicyUnavailable):
+		AbortWithError(c, infraerrors.Code(err), infraerrors.Reason(err), infraerrors.Message(err))
 	case errors.Is(err, service.ErrUserNotFound):
 		AbortWithError(c, http.StatusUnauthorized, "USER_NOT_FOUND", "User associated with API key not found")
 	case errors.Is(err, service.ErrAPIKeyNotFound):

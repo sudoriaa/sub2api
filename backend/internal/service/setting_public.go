@@ -154,8 +154,10 @@ func (s *SettingService) GetFrontendURL(ctx context.Context) string {
 }
 
 // GetPublicSettings 获取公开设置（无需登录）
-func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings, error) {
+func (s *SettingService) getBasePublicSettings(ctx context.Context) (*PublicSettings, error) {
 	keys := []string{
+		SettingKeyTeamsEnabled,
+		"subsites_enabled",
 		SettingKeyRegistrationEnabled,
 		SettingKeyEmailVerifyEnabled,
 		SettingKeyForceEmailOnThirdPartySignup,
@@ -240,12 +242,14 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyAvailableChannelsEnabled,
 		SettingKeyPelicanShowcaseEnabled,
 		SettingKeySubscriptionEnabled,
+		SettingKeyAPIKeyMultiGroupEnabled,
 		SettingKeyModelPlazaEnabled,
 		SettingKeyModelPlazaRequireAuth,
 		SettingKeyPluginManagementEnabled,
 		SettingKeySupportTicketEnabled,
 		SettingKeyLotteryEnabled,
 		SettingKeyAffiliateEnabled,
+		SettingKeyAgentResellerEnabled,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
 		SettingKeyUsageShowLongContextBadge,
@@ -253,7 +257,9 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyUsageShowCacheRateToUsers,
 		SettingKeyUsageShowUpstreamResponseModelToUsers,
 	}
+	keys = append(keys, siteThemeSettingKeys()...)
 
+	keys = append(keys, qqConnectSettingKeys...)
 	settings, err := s.settingRepo.GetMultiple(ctx, keys)
 	if err != nil {
 		return nil, fmt.Errorf("get public settings: %w", err)
@@ -265,6 +271,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 	} else {
 		linuxDoEnabled = s.cfg != nil && s.cfg.LinuxDo.Enabled
 	}
+	qq := s.qqConnectConfig(settings)
 	dingTalkEnabled := false
 	if raw, ok := settings[SettingKeyDingTalkConnectEnabled]; ok {
 		dingTalkEnabled = raw == "true"
@@ -310,6 +317,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 	}
 
 	return &PublicSettings{
+		TeamsEnabled:                        settings[SettingKeyTeamsEnabled] == "true",
+		SubsitesEnabled:                     settings["subsites_enabled"] == "true",
 		RegistrationEnabled:                 settings[SettingKeyRegistrationEnabled] == "true",
 		EmailVerifyEnabled:                  emailVerifyEnabled,
 		ForceEmailOnThirdPartySignup:        settings[SettingKeyForceEmailOnThirdPartySignup] == "true",
@@ -350,12 +359,14 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		CustomMenuItems:                     settings[SettingKeyCustomMenuItems],
 		CustomEndpoints:                     settings[SettingKeyCustomEndpoints],
 		LinuxDoOAuthEnabled:                 linuxDoEnabled,
+		QQOAuthEnabled:                      qq.Enabled && qq.Validate() == nil,
 		DingTalkOAuthEnabled:                dingTalkEnabled,
 		WeChatOAuthEnabled:                  weChatEnabled,
 		WeChatOAuthOpenEnabled:              weChatOpenEnabled,
 		WeChatOAuthMPEnabled:                weChatMPEnabled,
 		WeChatOAuthMobileEnabled:            weChatMobileEnabled,
 		BackendModeEnabled:                  settings[SettingKeyBackendModeEnabled] == "true",
+		MCPEnabled:                          s.cfg != nil && s.cfg.MCP.Enabled(),
 		PaymentEnabled:                      settings[SettingPaymentEnabled] == "true",
 		PaymentBalanceDisabled:              settings[SettingBalancePayDisabled] == "true",
 		OIDCOAuthEnabled:                    oidcEnabled,
@@ -380,7 +391,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		AvailableChannelsEnabled: settings[SettingKeyAvailableChannelsEnabled] == "true",
 		PelicanShowcaseEnabled:   settings[SettingKeyPelicanShowcaseEnabled] == "true",
 
-		SubscriptionEnabled: !isFalseSettingValue(settings[SettingKeySubscriptionEnabled]),
+		SubscriptionEnabled:     !isFalseSettingValue(settings[SettingKeySubscriptionEnabled]),
+		APIKeyMultiGroupEnabled: !isFalseSettingValue(settings[SettingKeyAPIKeyMultiGroupEnabled]),
 
 		ModelPlazaEnabled:       settings[SettingKeyModelPlazaEnabled] == "true",
 		ModelPlazaRequireAuth:   settings[SettingKeyModelPlazaRequireAuth] == "true",
@@ -388,7 +400,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SupportTicketEnabled:    settings[SettingKeySupportTicketEnabled] == "true",
 		LotteryEnabled:          settings[SettingKeyLotteryEnabled] == "true",
 
-		AffiliateEnabled: settings[SettingKeyAffiliateEnabled] == "true",
+		AffiliateEnabled:     settings[SettingKeyAffiliateEnabled] == "true",
+		AgentResellerEnabled: settings[SettingKeyAgentResellerEnabled] == "true",
 
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
@@ -399,6 +412,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		UsageShowCacheRate:                    settings[SettingKeyUsageShowCacheRate] != "false",
 		UsageShowCacheRateToUsers:             settings[SettingKeyUsageShowCacheRateToUsers] == "true",
 		UsageShowUpstreamResponseModelToUsers: settings[SettingKeyUsageShowUpstreamResponseModelToUsers] == "true",
+		SiteTheme:                             parseSiteThemeSettings(settings),
 	}, nil
 }
 
@@ -648,6 +662,9 @@ func (s *SettingService) IsUserUsageCacheRateVisible(ctx context.Context) bool {
 // A unit test diffs this struct's JSON keys against dto.PublicSettings to catch
 // drift automatically (see setting_service_injection_test.go).
 type PublicSettingsInjectionPayload struct {
+	TeamsEnabled                        bool                     `json:"teams_enabled"`
+	SubsitesEnabled                     bool                     `json:"subsites_enabled"`
+	SubsiteID                           *int64                   `json:"subsite_id,omitempty"`
 	RegistrationEnabled                 bool                     `json:"registration_enabled"`
 	EmailVerifyEnabled                  bool                     `json:"email_verify_enabled"`
 	RegistrationEmailSuffixWhitelist    []string                 `json:"registration_email_suffix_whitelist"`
@@ -687,6 +704,7 @@ type PublicSettingsInjectionPayload struct {
 	CustomMenuItems                     json.RawMessage          `json:"custom_menu_items"`
 	CustomEndpoints                     json.RawMessage          `json:"custom_endpoints"`
 	LinuxDoOAuthEnabled                 bool                     `json:"linuxdo_oauth_enabled"`
+	QQOAuthEnabled                      bool                     `json:"qq_oauth_enabled"`
 	DingTalkOAuthEnabled                bool                     `json:"dingtalk_oauth_enabled"`
 	WeChatOAuthEnabled                  bool                     `json:"wechat_oauth_enabled"`
 	WeChatOAuthOpenEnabled              bool                     `json:"wechat_oauth_open_enabled"`
@@ -697,6 +715,7 @@ type PublicSettingsInjectionPayload struct {
 	GitHubOAuthEnabled                  bool                     `json:"github_oauth_enabled"`
 	GoogleOAuthEnabled                  bool                     `json:"google_oauth_enabled"`
 	BackendModeEnabled                  bool                     `json:"backend_mode_enabled"`
+	MCPEnabled                          bool                     `json:"mcp_enabled"`
 	PaymentEnabled                      bool                     `json:"payment_enabled"`
 	PaymentBalanceDisabled              bool                     `json:"payment_balance_disabled"`
 	Version                             string                   `json:"version"`
@@ -729,18 +748,26 @@ type PublicSettingsInjectionPayload struct {
 	AvailableChannelsEnabled              bool `json:"available_channels_enabled"`
 	PelicanShowcaseEnabled                bool `json:"pelican_showcase_enabled"`
 	SubscriptionEnabled                   bool `json:"subscription_enabled"`
+	APIKeyMultiGroupEnabled               bool `json:"api_key_multi_group_enabled"`
 	ModelPlazaEnabled                     bool `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth                 bool `json:"model_plaza_require_auth"`
 	PluginManagementEnabled               bool `json:"plugin_management_enabled"`
 	SupportTicketEnabled                  bool `json:"support_ticket_enabled"`
 	LotteryEnabled                        bool `json:"lottery_enabled"`
 	AffiliateEnabled                      bool `json:"affiliate_enabled"`
+	AgentResellerEnabled                  bool `json:"agent_reseller_enabled"`
 	RiskControlEnabled                    bool `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests            bool `json:"allow_user_view_error_requests"`
 	UsageShowLongContextBadge             bool `json:"usage_show_long_context_badge"`
 	UsageShowCacheRate                    bool `json:"usage_show_cache_rate"`
 	UsageShowCacheRateToUsers             bool `json:"usage_show_cache_rate_to_users"`
 	UsageShowUpstreamResponseModelToUsers bool `json:"usage_show_upstream_response_model_to_users"`
+	// Site theme: allowlisted names only; the frontend maps them to built-in palettes.
+	ThemePrimary     string  `json:"theme_primary"`
+	ThemeNeutral     string  `json:"theme_neutral"`
+	ThemeRadius      float64 `json:"theme_radius"`
+	ThemeFont        string  `json:"theme_font"`
+	ThemeDefaultMode string  `json:"theme_default_mode"`
 }
 
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.
@@ -752,6 +779,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 	}
 
 	return &PublicSettingsInjectionPayload{
+		TeamsEnabled: settings.TeamsEnabled, SubsitesEnabled: settings.SubsitesEnabled, SubsiteID: settings.SubsiteID,
 		RegistrationEnabled:                 settings.RegistrationEnabled,
 		EmailVerifyEnabled:                  settings.EmailVerifyEnabled,
 		RegistrationEmailSuffixWhitelist:    settings.RegistrationEmailSuffixWhitelist,
@@ -791,6 +819,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		CustomMenuItems:                     filterUserVisibleMenuItems(settings.CustomMenuItems),
 		CustomEndpoints:                     safeRawJSONArray(settings.CustomEndpoints),
 		LinuxDoOAuthEnabled:                 settings.LinuxDoOAuthEnabled,
+		QQOAuthEnabled:                      settings.QQOAuthEnabled,
 		DingTalkOAuthEnabled:                settings.DingTalkOAuthEnabled,
 		WeChatOAuthEnabled:                  settings.WeChatOAuthEnabled,
 		WeChatOAuthOpenEnabled:              settings.WeChatOAuthOpenEnabled,
@@ -801,6 +830,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		GitHubOAuthEnabled:                  settings.GitHubOAuthEnabled,
 		GoogleOAuthEnabled:                  settings.GoogleOAuthEnabled,
 		BackendModeEnabled:                  settings.BackendModeEnabled,
+		MCPEnabled:                          settings.MCPEnabled,
 		PaymentEnabled:                      settings.PaymentEnabled,
 		PaymentBalanceDisabled:              settings.PaymentBalanceDisabled,
 		Version:                             s.version,
@@ -823,18 +853,25 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		AvailableChannelsEnabled:               settings.AvailableChannelsEnabled,
 		PelicanShowcaseEnabled:                 settings.PelicanShowcaseEnabled,
 		SubscriptionEnabled:                    settings.SubscriptionEnabled,
+		APIKeyMultiGroupEnabled:                settings.APIKeyMultiGroupEnabled,
 		ModelPlazaEnabled:                      settings.ModelPlazaEnabled,
 		ModelPlazaRequireAuth:                  settings.ModelPlazaRequireAuth,
 		PluginManagementEnabled:                settings.PluginManagementEnabled,
 		SupportTicketEnabled:                   settings.SupportTicketEnabled,
 		LotteryEnabled:                         settings.LotteryEnabled,
 		AffiliateEnabled:                       settings.AffiliateEnabled,
+		AgentResellerEnabled:                   settings.AgentResellerEnabled,
 		RiskControlEnabled:                     settings.RiskControlEnabled,
 		AllowUserViewErrorRequests:             settings.AllowUserViewErrorRequests,
 		UsageShowLongContextBadge:              settings.UsageShowLongContextBadge,
 		UsageShowCacheRate:                     settings.UsageShowCacheRate,
 		UsageShowCacheRateToUsers:              settings.UsageShowCacheRateToUsers,
 		UsageShowUpstreamResponseModelToUsers:  settings.UsageShowUpstreamResponseModelToUsers,
+		ThemePrimary:                           settings.SiteTheme.Primary,
+		ThemeNeutral:                           settings.SiteTheme.Neutral,
+		ThemeRadius:                            settings.SiteTheme.Radius,
+		ThemeFont:                              settings.SiteTheme.Font,
+		ThemeDefaultMode:                       settings.SiteTheme.DefaultMode,
 	}, nil
 }
 

@@ -1,285 +1,120 @@
 <template>
-  <!-- Row 1: Core Stats -->
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    <!-- Balance -->
-    <div v-if="!isSimple" class="card card-hover p-4">
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-xs font-medium text-[#929cb3] dark:text-dark-400">{{ t('dashboard.balance') }}</p>
-          <p class="tabular-nums mt-1.5 truncate text-2xl font-bold tracking-tight text-primary-700 dark:text-[#ff9bbd]">${{ formatBalance(balance) }}</p>
-        </div>
-        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 dark:bg-[#2e1d27] dark:text-[#ff9bbd]">
-          <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" />
-          </svg>
-        </div>
+  <section class="signal-stats" :aria-label="t('dashboard.title')">
+    <div class="signal-stat-strip" :class="{ 'signal-stat-strip--simple': isSimple }">
+      <div v-if="!isSimple" class="signal-metric signal-metric--balance">
+        <p class="signal-label"><Icon name="dollar" size="sm" />{{ t('dashboard.balance') }}</p>
+        <p class="signal-value">${{ formatBalance(balance) }}</p>
+        <p class="signal-detail">{{ t('common.available') }}</p>
       </div>
-      <div class="mt-3 flex items-center justify-between border-t border-[#e6edf5] pt-2.5 text-xs dark:border-dark-700">
-        <span class="badge badge-primary">{{ t('common.available') }}</span>
+      <div class="signal-metric signal-metric--cost">
+        <p class="signal-label"><Icon name="dollar" size="sm" />{{ t('dashboard.todayCost') }}</p>
+        <p class="signal-value" :title="t('dashboard.actual')">${{ formatCost(stats?.today_actual_cost || 0) }}</p>
+        <p class="signal-detail"><span>{{ t('dashboard.standard') }}</span> <span>${{ formatCost(stats?.today_cost || 0) }}</span></p>
+        <p class="signal-detail signal-detail--wrap">
+          <span>{{ t('common.total') }}:</span>
+          <span class="signal-spend" :title="t('dashboard.actual')">${{ formatCost(stats?.total_actual_cost || 0) }}</span>
+          <span :title="t('dashboard.standard')">/ ${{ formatCost(stats?.total_cost || 0) }}</span>
+        </p>
       </div>
-    </div>
-
-    <!-- API Keys -->
-    <div class="card card-hover p-4">
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-xs font-medium text-[#929cb3] dark:text-dark-400">{{ t('dashboard.apiKeys') }}</p>
-          <p class="tabular-nums mt-1.5 text-2xl font-bold tracking-tight text-[#252b3b] dark:text-white">{{ stats?.total_api_keys || 0 }}</p>
-        </div>
-        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-700 dark:bg-[#1a293a] dark:text-[#8ad0ff]">
-          <Icon name="key" size="md" :stroke-width="2" />
-        </div>
+      <div class="signal-metric">
+        <p class="signal-label"><Icon name="chart" size="sm" />{{ t('dashboard.todayRequests') }}</p>
+        <p class="signal-value">{{ stats?.today_requests || 0 }}</p>
+        <p class="signal-detail">{{ t('common.total') }}: {{ formatNumber(stats?.total_requests || 0) }}</p>
       </div>
-      <div class="mt-3 flex items-center justify-between border-t border-[#e6edf5] pt-2.5 text-xs dark:border-dark-700">
-        <span class="badge badge-success">{{ stats?.active_api_keys || 0 }} {{ t('common.active') }}</span>
+      <div class="signal-metric">
+        <p class="signal-label"><Icon name="key" size="sm" />{{ t('dashboard.apiKeys') }}</p>
+        <p class="signal-value">{{ stats?.total_api_keys || 0 }}</p>
+        <p class="signal-detail signal-active">{{ stats?.active_api_keys || 0 }} {{ t('common.active') }}</p>
       </div>
     </div>
 
-    <!-- Today Requests -->
-    <div class="card card-hover p-4">
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-xs font-medium text-[#929cb3] dark:text-dark-400">{{ t('dashboard.todayRequests') }}</p>
-          <p class="tabular-nums mt-1.5 text-2xl font-bold tracking-tight text-[#252b3b] dark:text-white">{{ stats?.today_requests || 0 }}</p>
-        </div>
-        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-700 dark:bg-[#1a293a] dark:text-[#8ad0ff]">
-          <Icon name="chart" size="md" :stroke-width="2" />
-        </div>
+    <div class="signal-telemetry">
+      <div class="signal-reading">
+        <p class="signal-label">{{ t('dashboard.todayTokens') }}</p>
+        <p class="signal-reading-value">{{ formatTokens(stats?.today_tokens || 0) }}</p>
+        <p class="signal-detail signal-detail--wrap">
+          <span>{{ t('dashboard.input') }}: {{ formatTokens(stats?.today_input_tokens || 0) }}</span>
+          <span>{{ t('dashboard.output') }}: {{ formatTokens(stats?.today_output_tokens || 0) }}</span>
+          <span>{{ t('dashboard.cache') }}: {{ formatTokens((stats?.today_cache_creation_tokens || 0) + (stats?.today_cache_read_tokens || 0)) }}</span>
+        </p>
       </div>
-      <div class="mt-3 flex items-center justify-between border-t border-[#e6edf5] pt-2.5 text-xs dark:border-dark-700">
-        <span class="text-[#929cb3] dark:text-dark-400">{{ t('common.total') }}</span>
-        <span class="tabular-nums font-semibold text-[#5d677e] dark:text-dark-200">{{ formatNumber(stats?.total_requests || 0) }}</span>
+      <div class="signal-reading">
+        <p class="signal-label">{{ t('dashboard.totalTokens') }}</p>
+        <p class="signal-reading-value">{{ formatTokens(stats?.total_tokens || 0) }}</p>
+        <p class="signal-detail signal-detail--wrap">
+          <span>{{ t('dashboard.input') }}: {{ formatTokens(stats?.total_input_tokens || 0) }}</span>
+          <span>{{ t('dashboard.output') }}: {{ formatTokens(stats?.total_output_tokens || 0) }}</span>
+          <span>{{ t('dashboard.cache') }}: {{ formatTokens((stats?.total_cache_creation_tokens || 0) + (stats?.total_cache_read_tokens || 0)) }}</span>
+        </p>
       </div>
-    </div>
-
-    <!-- Today Cost -->
-    <div class="card card-hover p-4">
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-xs font-medium text-[#929cb3] dark:text-dark-400">{{ t('dashboard.todayCost') }}</p>
-          <p class="tabular-nums mt-1.5 truncate text-2xl font-bold tracking-tight">
-            <span class="text-accent-700 dark:text-[#8ad0ff]" :title="t('dashboard.actual')">${{ formatCost(stats?.today_actual_cost || 0) }}</span>
-            <span class="ml-1 text-xs font-normal text-[#929cb3] dark:text-dark-400" :title="t('dashboard.standard')">/ ${{ formatCost(stats?.today_cost || 0) }}</span>
-          </p>
-        </div>
-        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 dark:bg-[#2e1d27] dark:text-[#ff9bbd]">
-          <Icon name="dollar" size="md" :stroke-width="2" />
-        </div>
+      <div class="signal-reading">
+        <p class="signal-label">{{ t('dashboard.performance') }}</p>
+        <p class="signal-reading-value">{{ formatTokens(stats?.rpm || 0) }} <span>RPM</span></p>
+        <p class="signal-detail">{{ formatTokens(stats?.tpm || 0) }} TPM</p>
       </div>
-      <div class="mt-3 flex items-center justify-between gap-2 border-t border-[#e6edf5] pt-2.5 text-xs dark:border-dark-700">
-        <span class="shrink-0 text-[#929cb3] dark:text-dark-400">{{ t('common.total') }}</span>
-        <span class="tabular-nums truncate">
-          <span class="font-semibold text-primary-700 dark:text-[#ff9bbd]" :title="t('dashboard.actual')">${{ formatCost(stats?.total_actual_cost || 0) }}</span>
-          <span class="text-[#929cb3] dark:text-dark-400" :title="t('dashboard.standard')"> / ${{ formatCost(stats?.total_cost || 0) }}</span>
-        </span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Row 2: Token Stats & Performance -->
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    <!-- Today Tokens -->
-    <div class="card p-4">
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-medium text-[#929cb3] dark:text-dark-400">{{ t('dashboard.todayTokens') }}</span>
-        <span class="tabular-nums text-base font-bold text-[#252b3b] dark:text-white">{{ formatTokens(stats?.today_tokens || 0) }}</span>
-      </div>
-      <div class="mt-3 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-[#f8fafd] dark:bg-dark-900">
-        <div
-          class="h-full bg-primary-500 transition-all"
-          :style="{ width: tokenShare(stats?.today_input_tokens || 0, todayTokenTotal) }"
-          :title="t('dashboard.input')"
-        />
-        <div
-          class="h-full bg-accent-500 transition-all"
-          :style="{ width: tokenShare(stats?.today_output_tokens || 0, todayTokenTotal) }"
-          :title="t('dashboard.output')"
-        />
-        <div
-          class="h-full bg-[#b7c6db] transition-all dark:bg-dark-500"
-          :style="{ width: tokenShare((stats?.today_cache_creation_tokens || 0) + (stats?.today_cache_read_tokens || 0), todayTokenTotal) }"
-          :title="t('dashboard.cache')"
-        />
-      </div>
-      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] tabular-nums text-[#5d677e] dark:text-dark-300">
-        <span class="inline-flex items-center gap-1"><i class="inline-block h-2 w-2 rounded-sm bg-primary-500" />{{ t('dashboard.input') }} {{ formatTokens(stats?.today_input_tokens || 0) }}</span>
-        <span class="inline-flex items-center gap-1"><i class="inline-block h-2 w-2 rounded-sm bg-accent-500" />{{ t('dashboard.output') }} {{ formatTokens(stats?.today_output_tokens || 0) }}</span>
-        <span class="inline-flex items-center gap-1"><i class="inline-block h-2 w-2 rounded-sm bg-[#b7c6db] dark:bg-dark-500" />{{ t('dashboard.cache') }} {{ formatTokens((stats?.today_cache_creation_tokens || 0) + (stats?.today_cache_read_tokens || 0)) }}</span>
+      <div class="signal-reading">
+        <p class="signal-label">{{ t('dashboard.avgResponse') }}</p>
+        <p class="signal-reading-value">{{ formatDuration(stats?.average_duration_ms || 0) }}</p>
+        <p class="signal-detail">{{ t('dashboard.averageTime') }}</p>
       </div>
     </div>
 
-    <!-- Total Tokens -->
-    <div class="card p-4">
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-medium text-[#929cb3] dark:text-dark-400">{{ t('dashboard.totalTokens') }}</span>
-        <span class="tabular-nums text-base font-bold text-[#252b3b] dark:text-white">{{ formatTokens(stats?.total_tokens || 0) }}</span>
-      </div>
-      <div class="mt-3 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-[#f8fafd] dark:bg-dark-900">
-        <div
-          class="h-full bg-accent-500 transition-all"
-          :style="{ width: tokenShare(stats?.total_input_tokens || 0, allTokenTotal) }"
-          :title="t('dashboard.input')"
-        />
-        <div
-          class="h-full bg-primary-500 transition-all"
-          :style="{ width: tokenShare(stats?.total_output_tokens || 0, allTokenTotal) }"
-          :title="t('dashboard.output')"
-        />
-        <div
-          class="h-full bg-[#b7c6db] transition-all dark:bg-dark-500"
-          :style="{ width: tokenShare((stats?.total_cache_creation_tokens || 0) + (stats?.total_cache_read_tokens || 0), allTokenTotal) }"
-          :title="t('dashboard.cache')"
-        />
-      </div>
-      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] tabular-nums text-[#5d677e] dark:text-dark-300">
-        <span class="inline-flex items-center gap-1"><i class="inline-block h-2 w-2 rounded-sm bg-accent-500" />{{ t('dashboard.input') }} {{ formatTokens(stats?.total_input_tokens || 0) }}</span>
-        <span class="inline-flex items-center gap-1"><i class="inline-block h-2 w-2 rounded-sm bg-primary-500" />{{ t('dashboard.output') }} {{ formatTokens(stats?.total_output_tokens || 0) }}</span>
-        <span class="inline-flex items-center gap-1"><i class="inline-block h-2 w-2 rounded-sm bg-[#b7c6db] dark:bg-dark-500" />{{ t('dashboard.cache') }} {{ formatTokens((stats?.total_cache_creation_tokens || 0) + (stats?.total_cache_read_tokens || 0)) }}</span>
-      </div>
-    </div>
-
-    <!-- Performance (RPM/TPM) -->
-    <div class="card p-4">
-      <div class="mb-2 flex items-center justify-between">
-        <span class="text-xs font-medium text-[#929cb3] dark:text-dark-400">{{ t('dashboard.performance') }}</span>
-        <Icon name="bolt" size="sm" class="text-accent-500" :stroke-width="2" />
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div class="rounded-lg border border-primary-200 bg-primary-50 px-2.5 py-1.5 dark:border-[#4d2c3e] dark:bg-[#2e1d27]">
-          <div class="text-[10px] font-semibold text-primary-700 dark:text-[#ff9bbd]">RPM</div>
-          <div class="tabular-nums text-sm font-bold text-[#252b3b] dark:text-white">{{ formatTokens(stats?.rpm || 0) }}</div>
-        </div>
-        <div class="rounded-lg border border-accent-200 bg-accent-50 px-2.5 py-1.5 dark:border-[#2a435e] dark:bg-[#1a293a]">
-          <div class="text-[10px] font-semibold text-accent-700 dark:text-[#8ad0ff]">TPM</div>
-          <div class="tabular-nums text-sm font-bold text-[#252b3b] dark:text-white">{{ formatTokens(stats?.tpm || 0) }}</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Avg Response Time -->
-    <div class="card p-4">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <p class="text-xs font-medium text-[#929cb3] dark:text-dark-400">{{ t('dashboard.avgResponse') }}</p>
-          <p class="tabular-nums mt-1.5 text-2xl font-bold tracking-tight text-[#252b3b] dark:text-white">{{ formatDuration(stats?.average_duration_ms || 0) }}</p>
-          <p class="mt-1 text-xs text-[#929cb3] dark:text-dark-400">{{ t('dashboard.averageTime') }}</p>
-        </div>
-        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 dark:bg-[#2e1d27] dark:text-[#ff9bbd]">
-          <Icon name="clock" size="md" :stroke-width="2" />
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Row 3: Per-platform breakdown -->
-  <div v-if="!isSimple && platformCards.length > 0" class="card p-5">
-    <div class="mb-4 flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <span class="h-4 w-1 rounded-full bg-primary-500" aria-hidden="true"></span>
-        <h3 class="text-sm font-bold text-[#252b3b] dark:text-white">{{ t('dashboard.platformBreakdown') }}</h3>
-        <span class="badge badge-sky">
-          {{ t('dashboard.platformCount', { count: platformCount }) }}
-        </span>
-      </div>
-    </div>
-    <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-      <div
-        v-for="(item, idx) in platformCards"
-        :key="item.platform"
-        data-testid="platform-card"
-        :data-platform="item.platform"
-        :class="[
-          'rounded-xl border p-3.5 transition-colors',
-          item.isOther
-            ? 'border-dashed border-[#d5e0ec] bg-[#f8fafd] dark:border-dark-600 dark:bg-dark-900/40'
-            : idx % 2 === 0
-              ? 'border-primary-200 bg-white dark:border-[#4d2c3e] dark:bg-dark-800'
-              : 'border-accent-200 bg-white dark:border-[#2a435e] dark:bg-dark-800'
-        ]"
-      >
-        <div class="flex items-center justify-between">
-          <span class="flex items-center gap-2 text-sm font-bold text-[#252b3b] dark:text-white">
-            <span
-              class="h-2 w-2 rounded-full"
-              :class="item.isOther ? 'bg-[#929cb3]' : idx % 2 === 0 ? 'bg-primary-500' : 'bg-accent-500'"
-            />
-            {{ item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform) }}
-          </span>
-          <span
-            class="tabular-nums font-mono text-sm font-bold"
-            :class="idx % 2 === 0 ? 'text-primary-700 dark:text-[#ff9bbd]' : 'text-accent-700 dark:text-[#8ad0ff]'"
-            :title="t('dashboard.actual')"
-          >
-            ${{ formatCost(item.total_actual_cost) }}
-          </span>
-        </div>
-        <div class="mt-2.5 space-y-1 text-xs">
-          <div class="flex items-center justify-between">
-            <span class="text-[#929cb3] dark:text-dark-400">{{ t('dashboard.todayCost') }}</span>
-            <span class="tabular-nums font-mono font-medium text-[#252b3b] dark:text-white">${{ formatCost(item.today_actual_cost) }}</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-[#929cb3] dark:text-dark-400">{{ t('dashboard.requests') }}</span>
-            <span class="tabular-nums font-mono text-[#5d677e] dark:text-dark-300">
-              {{ item.total_requests > 0 ? formatNumber(item.total_requests) : '-' }}
+    <section v-if="!isSimple && platformCards.length > 0" class="signal-platforms">
+      <header class="signal-section-heading">
+        <h2>{{ t('dashboard.platformBreakdown') }}</h2>
+        <span>{{ t('dashboard.platformCount', { count: platformCount }) }}</span>
+      </header>
+      <div class="signal-platform-grid">
+        <article v-for="item in platformCards" :key="item.platform" data-testid="platform-card" :data-platform="item.platform" class="signal-platform" :class="{ 'signal-platform--other': item.isOther }">
+          <header class="signal-platform-heading">
+            <span class="signal-platform-name">
+              <Icon v-if="item.isOther" name="grid" size="md" />
+              <PlatformIcon v-else :platform="item.platform as GroupPlatform" size="lg" />
+              <span>{{ item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform) }}</span>
             </span>
+            <span class="signal-spend" :title="t('dashboard.actual')">${{ formatCost(item.total_actual_cost) }}</span>
+          </header>
+          <dl class="signal-platform-ledger">
+            <div><dt>{{ t('dashboard.todayCost') }}</dt><dd>${{ formatCost(item.today_actual_cost) }}</dd></div>
+            <div><dt>{{ t('dashboard.requests') }}</dt><dd>{{ item.total_requests > 0 ? formatNumber(item.total_requests) : '-' }}</dd></div>
+            <div><dt>{{ t('dashboard.tokens') }}</dt><dd>{{ item.total_tokens > 0 ? formatTokens(item.total_tokens) : '-' }}</dd></div>
+          </dl>
+          <div v-if="hasAnyLimit(item.quota) && !item.isOther" class="signal-quota">
+            <p class="signal-label">{{ t('dashboard.platformQuota.title') }}</p>
+            <template v-for="w in (['daily', 'weekly', 'monthly'] as const)" :key="w">
+              <div v-if="quotaVal(item.quota, `${w}_limit_usd`) != null" class="signal-quota-window">
+                <template v-if="(quotaVal(item.quota, `${w}_limit_usd`) as number) === 0">
+                  <div class="signal-quota-label"><span>{{ t(`dashboard.platformQuota.${w}`) }}</span><span class="signal-disabled">{{ t('dashboard.platformQuota.disabled') }}</span></div>
+                  <div class="signal-quota-track"><div class="signal-quota-fill bg-red-500" style="width: 100%" /></div>
+                </template>
+                <template v-else>
+                  <div class="signal-quota-label">
+                    <span>{{ t(`dashboard.platformQuota.${w}`) }}</span>
+                    <span>${{ formatUsd((quotaVal(item.quota, `${w}_usage_usd`) as number) ?? 0) }} / ${{ formatUsd(quotaVal(item.quota, `${w}_limit_usd`) as number) }}</span>
+                  </div>
+                  <div class="signal-quota-track">
+                    <div class="signal-quota-fill"
+                      :class="quotaBarClass(calcPercent((quotaVal(item.quota, `${w}_usage_usd`) as number) ?? 0, quotaVal(item.quota, `${w}_limit_usd`) as number))"
+                      :style="{ width: calcPercent((quotaVal(item.quota, `${w}_usage_usd`) as number) ?? 0, quotaVal(item.quota, `${w}_limit_usd`) as number) + '%' }" />
+                  </div>
+                  <p v-if="quotaVal(item.quota, `${w}_window_resets_at`)" class="signal-reset">{{ t('dashboard.platformQuota.resetsAt', { time: formatResetTime(quotaVal(item.quota, `${w}_window_resets_at`) as string) }) }}</p>
+                </template>
+              </div>
+            </template>
           </div>
-          <div class="flex items-center justify-between">
-            <span class="text-[#929cb3] dark:text-dark-400">{{ t('dashboard.tokens') }}</span>
-            <span class="tabular-nums font-mono text-[#5d677e] dark:text-dark-300">
-              {{ item.total_tokens > 0 ? formatTokens(item.total_tokens) : '-' }}
-            </span>
-          </div>
-        </div>
-
-        <!-- Quota 区：仅当 quota 配置存在、非 __other__ 且至少有一个窗口配了 limit 时显示 -->
-        <div v-if="hasAnyLimit(item.quota) && !item.isOther" class="mt-3 space-y-1.5 border-t border-[#e6edf5] pt-2.5 dark:border-dark-700">
-          <p class="text-[10px] font-semibold uppercase tracking-wide text-[#929cb3]">
-            {{ t('dashboard.platformQuota.title') }}
-          </p>
-          <template v-for="w in (['daily', 'weekly', 'monthly'] as const)" :key="w">
-            <div v-if="quotaVal(item.quota, `${w}_limit_usd`) != null" class="space-y-1">
-              <!-- limit=0：完全禁用 -->
-              <template v-if="(quotaVal(item.quota, `${w}_limit_usd`) as number) === 0">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-[#5d677e] dark:text-dark-300">{{ t(`dashboard.platformQuota.${w}`) }}</span>
-                  <span class="font-mono text-rose-500">{{ t('dashboard.platformQuota.disabled') }}</span>
-                </div>
-                <div class="h-1.5 w-full overflow-hidden rounded-full bg-rose-100 dark:bg-dark-700">
-                  <div class="h-full w-full rounded-full bg-rose-500" />
-                </div>
-              </template>
-              <!-- limit>0：正常用量进度条 -->
-              <template v-else>
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-[#5d677e] dark:text-dark-300">{{ t(`dashboard.platformQuota.${w}`) }}</span>
-                  <span class="tabular-nums font-mono text-[#252b3b] dark:text-dark-200">
-                    ${{ formatUsd((quotaVal(item.quota, `${w}_usage_usd`) as number) ?? 0) }} / ${{ formatUsd(quotaVal(item.quota, `${w}_limit_usd`) as number) }}
-                  </span>
-                </div>
-                <div class="h-1.5 w-full overflow-hidden rounded-full bg-primary-50 dark:bg-dark-700">
-                  <div
-                    class="h-full rounded-full transition-all"
-                    :class="quotaBarClass(calcPercent((quotaVal(item.quota, `${w}_usage_usd`) as number) ?? 0, quotaVal(item.quota, `${w}_limit_usd`) as number))"
-                    :style="{ width: calcPercent((quotaVal(item.quota, `${w}_usage_usd`) as number) ?? 0, quotaVal(item.quota, `${w}_limit_usd`) as number) + '%' }"
-                  />
-                </div>
-                <p v-if="quotaVal(item.quota, `${w}_window_resets_at`)" class="text-[10px] text-[#929cb3]">
-                  {{ t('dashboard.platformQuota.resetsAt', { time: formatResetTime(quotaVal(item.quota, `${w}_window_resets_at`) as string) }) }}
-                </p>
-              </template>
-            </div>
-          </template>
-        </div>
+        </article>
       </div>
-    </div>
-  </div>
+    </section>
+  </section>
 </template>
 
 <script setup lang="ts">
+import './signal-dashboard.css'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import type { GroupPlatform } from '@/types'
 import type { PlatformDashboardStats, UserDashboardStats as UserStatsType } from '@/api/usage'
 import type { PlatformQuotaItem } from '@/types'
 
@@ -408,28 +243,9 @@ function calcPercent(usage: number, limit: number): number {
 }
 
 function quotaBarClass(p: number): string {
-  if (p >= 95) return 'bg-rose-500'
+  if (p >= 95) return 'bg-red-500'
   if (p >= 75) return 'bg-amber-500'
-  return 'bg-primary-500'
-}
-
-const todayTokenTotal = computed(() =>
-  (props.stats?.today_input_tokens || 0) +
-  (props.stats?.today_output_tokens || 0) +
-  (props.stats?.today_cache_creation_tokens || 0) +
-  (props.stats?.today_cache_read_tokens || 0)
-)
-
-const allTokenTotal = computed(() =>
-  (props.stats?.total_input_tokens || 0) +
-  (props.stats?.total_output_tokens || 0) +
-  (props.stats?.total_cache_creation_tokens || 0) +
-  (props.stats?.total_cache_read_tokens || 0)
-)
-
-function tokenShare(part: number, total: number): string {
-  if (!total || total <= 0 || !part || part <= 0) return '0%'
-  return `${Math.min(100, Math.max(0, (part / total) * 100)).toFixed(1)}%`
+  return 'bg-green-500'
 }
 
 // 与 formatBalance 一致使用 Intl.NumberFormat 做半偶舍入，避免 toFixed 在不同 JS 引擎
@@ -471,3 +287,65 @@ const formatTokens = (t: number) => {
 }
 const formatDuration = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(0)}ms`
 </script>
+
+<style scoped>
+.signal-stats { min-width: 0; }
+.signal-stat-strip, .signal-telemetry {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--signal-line, var(--dashboard-line));
+}
+.signal-stat-strip { border: 1px solid var(--signal-line, var(--dashboard-line)); border-radius: 10px; overflow: hidden; background: var(--signal-surface, var(--dashboard-surface)); border-top: 1px solid var(--signal-line, var(--dashboard-line)); box-shadow: 0 1px 2px rgb(0 0 0 / .03); }
+.signal-stat-strip--simple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.signal-metric, .signal-reading { min-width: 0; padding: 20px; }
+.signal-metric + .signal-metric, .signal-reading + .signal-reading { border-left: 1px solid var(--signal-line, var(--dashboard-line)); }
+.signal-label { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--signal-muted, var(--dashboard-muted)); }
+.signal-value { margin: 10px 0 5px; font-size: 28px; line-height: 1.25; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.signal-active { color: var(--signal-accent, var(--dashboard-accent)); }
+.signal-spend { color: var(--signal-text, var(--dashboard-text)); }
+.signal-detail { margin-top: 4px; font-size: 12px; line-height: 1.6; color: var(--signal-muted, var(--dashboard-muted)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.signal-detail--wrap { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.signal-detail.signal-active { color: var(--signal-accent, var(--dashboard-accent)); }
+.signal-reading { padding-top: 12px; padding-bottom: 12px; }
+.signal-reading-value { margin-top: 7px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.signal-reading-value span { font-size: 11px; color: var(--signal-muted, var(--dashboard-muted)); font-weight: 500; }
+.signal-section-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; padding: 20px 0 12px; }
+.signal-section-heading h2 { font-size: 14px; font-weight: 600; }
+.signal-section-heading > span { font-size: 12px; color: var(--signal-muted, var(--dashboard-muted)); }
+.signal-platform-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; }
+.signal-platform { min-width: 0; padding: 16px 0; border-top: 1px solid var(--signal-line, var(--dashboard-line)); }
+.signal-platform--other { border-top-style: dashed; }
+.signal-platform-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.signal-platform-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.signal-platform-name :deep(svg) { color: var(--signal-text, var(--dashboard-text)); flex-shrink: 0; }
+.signal-platform-ledger { margin-top: 12px; }
+.signal-platform-ledger > div, .signal-quota-label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.signal-platform-ledger dt { color: var(--signal-muted, var(--dashboard-muted)); }
+.signal-platform-ledger dd, .signal-quota-label > span:last-child { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.signal-quota { margin-top: 12px; border-top: 1px solid var(--signal-line, var(--dashboard-line)); padding-top: 10px; }
+.signal-quota-window { margin-top: 8px; }
+.signal-quota-track { height: 4px; margin-top: 4px; overflow: hidden; background: var(--signal-line, var(--dashboard-line)); }
+.signal-quota-fill { height: 100%; }
+.signal-quota-fill.bg-green-500 { background: #16835d; }
+.signal-quota-fill.bg-amber-500 { background: var(--signal-amber, var(--dashboard-amber)); }
+.signal-quota-fill.bg-red-500 { background: var(--signal-danger, var(--dashboard-danger)); }
+.signal-disabled { color: var(--signal-danger, var(--dashboard-danger)); }
+.signal-reset { margin-top: 4px; font-size: 11px; color: var(--signal-muted, var(--dashboard-muted)); }
+@media (max-width: 1100px) {
+  .signal-platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .signal-metric, .signal-reading { padding: 16px 12px; }
+}
+@media (max-width: 640px) {
+  .signal-stat-strip, .signal-stat-strip--simple, .signal-telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .signal-metric:nth-child(odd), .signal-reading:nth-child(odd) { border-left: 0; }
+  .signal-metric:nth-child(n+3), .signal-reading:nth-child(n+3) { border-top: 1px solid var(--signal-line, var(--dashboard-line)); }
+  .signal-value { font-size: 24px; }
+  .signal-platform-grid { gap: 0 16px; }
+}
+@media (max-width: 420px) {
+  .signal-platform-grid { grid-template-columns: minmax(0, 1fr); }
+  .signal-platform-ledger { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .signal-platform-ledger > div { display: block; }
+  .signal-platform-ledger dd { text-align: left; }
+}
+</style>

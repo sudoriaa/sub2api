@@ -24,6 +24,7 @@
 </template>
 
 <script setup lang="ts">
+import { useThemeChartColors } from '@/composables/useThemeChartColors'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -60,6 +61,7 @@ const { t } = useI18n()
 const props = withDefaults(defineProps<{
   trendData: TrendDataPoint[]
   loading?: boolean
+  animationDuration?: number
   /** Add each bucket's average RPM/TPM to the tooltip, using rateContext. */
   showRate?: boolean
   /** The range and granularity trendData was loaded for. */
@@ -68,23 +70,17 @@ const props = withDefaults(defineProps<{
   noticeUserId?: number | null
 }>(), {
   loading: false,
+  animationDuration: 1000,
   showRate: false,
   rateContext: null,
   noticeUserId: null,
 })
 
-const isDarkMode = computed(() => {
-  return document.documentElement.classList.contains('dark')
-})
-
+const themeColors = useThemeChartColors()
 const chartColors = computed(() => ({
-  text: isDarkMode.value ? '#a5b0c7' : '#5d677e',
-  grid: isDarkMode.value ? '#2a3147' : '#e6edf5',
-  input: '#f4729b',
-  output: '#5eb5f7',
-  cacheCreation: '#f9a8c4',
-  cacheRead: '#9cd4fb',
-  cacheHitRate: '#7e8aa8'
+  text: themeColors.value.text,
+  grid: themeColors.value.grid,
+  ...themeColors.value.tokens
 }))
 
 const chartData = computed(() => {
@@ -95,43 +91,46 @@ const chartData = computed(() => {
     datasets: [
       {
         label: 'Input',
+        pointStyle: 'circle' as const,
         data: props.trendData.map((d) => d.input_tokens),
         borderColor: chartColors.value.input,
-        backgroundColor: chartColors.value.input,
-        borderWidth: 2,
-        pointRadius: 2.5,
+        pointBackgroundColor: chartColors.value.input,
+        backgroundColor: `${chartColors.value.input}0d`,
         fill: false,
-        tension: 0.25
+        tension: 0.3
       },
       {
         label: 'Output',
+        pointStyle: 'rect' as const,
+        borderDash: [8, 3],
         data: props.trendData.map((d) => d.output_tokens),
         borderColor: chartColors.value.output,
-        backgroundColor: chartColors.value.output,
-        borderWidth: 2,
-        pointRadius: 2.5,
+        pointBackgroundColor: chartColors.value.output,
+        backgroundColor: `${chartColors.value.output}0d`,
         fill: false,
-        tension: 0.25
+        tension: 0.3
       },
       {
         label: 'Cache Creation',
+        pointStyle: 'triangle' as const,
+        borderDash: [2, 3],
         data: props.trendData.map((d) => d.cache_creation_tokens),
         borderColor: chartColors.value.cacheCreation,
-        backgroundColor: chartColors.value.cacheCreation,
-        borderWidth: 1.75,
-        pointRadius: 2,
+        pointBackgroundColor: chartColors.value.cacheCreation,
+        backgroundColor: `${chartColors.value.cacheCreation}0d`,
         fill: false,
-        tension: 0.25
+        tension: 0.3
       },
       {
         label: 'Cache Read',
+        pointStyle: 'rectRot' as const,
+        borderDash: [10, 3, 2, 3],
         data: props.trendData.map((d) => d.cache_read_tokens),
         borderColor: chartColors.value.cacheRead,
-        backgroundColor: chartColors.value.cacheRead,
-        borderWidth: 1.75,
-        pointRadius: 2,
-        fill: false,
-        tension: 0.25
+        pointBackgroundColor: chartColors.value.cacheRead,
+        backgroundColor: `${chartColors.value.cacheRead}0a`,
+        fill: true,
+        tension: 0.3
       },
       {
         label: 'Cache Hit Rate',
@@ -140,12 +139,11 @@ const chartData = computed(() => {
           return totalPromptTokens > 0 ? (d.cache_read_tokens / totalPromptTokens) * 100 : 0
         }),
         borderColor: chartColors.value.cacheHitRate,
-        backgroundColor: chartColors.value.cacheHitRate,
-        borderDash: [4, 4],
-        borderWidth: 1.5,
-        pointRadius: 0,
+        pointBackgroundColor: chartColors.value.cacheHitRate,
+        backgroundColor: `${chartColors.value.cacheHitRate}20`,
+        borderDash: [5, 5],
         fill: false,
-        tension: 0.25,
+        tension: 0.3,
         yAxisID: 'yPercent'
       }
     ]
@@ -153,8 +151,13 @@ const chartData = computed(() => {
 })
 
 const lineOptions = computed(() => ({
+  animation: { duration: props.animationDuration },
   responsive: true,
   maintainAspectRatio: false,
+  elements: {
+    line: { borderWidth: 2 },
+    point: { radius: 1.5, hoverRadius: 4, hitRadius: 8 }
+  },
   interaction: {
     intersect: false,
     mode: 'index' as const
@@ -165,7 +168,8 @@ const lineOptions = computed(() => ({
       labels: {
         color: chartColors.value.text,
         usePointStyle: true,
-        pointStyle: 'circle',
+        boxWidth: 7,
+        boxHeight: 7,
         padding: 15,
         font: {
           size: 11

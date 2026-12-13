@@ -513,11 +513,13 @@ onMounted(() => {
 .terminal-container {
   position: relative;
   display: inline-block;
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* Terminal Window - 简约纯白卡片 + 浅蓝顶栏 */
 .terminal-window {
-  width: 420px;
+  width: min(420px, 100%);
   max-width: 100%;
   background: #ffffff;
   border: 1px solid #e6edf5;
@@ -572,6 +574,7 @@ onMounted(() => {
   font-size: 13px;
   line-height: 1.9;
   color: #252b3b;
+  overflow-x: auto;
 }
 
 .code-line {

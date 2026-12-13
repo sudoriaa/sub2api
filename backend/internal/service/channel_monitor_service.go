@@ -167,6 +167,7 @@ func (s *ChannelMonitorService) Create(ctx context.Context, p ChannelMonitorCrea
 		Name:             strings.TrimSpace(p.Name),
 		Provider:         p.Provider,
 		APIMode:          defaultAPIMode(p.APIMode),
+		Stream:           p.Stream,
 		Endpoint:         normalizeEndpoint(p.Endpoint),
 		APIKey:           encrypted, // 注意：传入 repository 时该字段为密文
 		PrimaryModel:     normalizeMonitorPrimaryModel(p.Provider, checkMode, p.PrimaryModel),
@@ -234,6 +235,7 @@ func (s *ChannelMonitorService) Duplicate(
 		Name:                 duplicateChannelMonitorName(source.Name),
 		Provider:             source.Provider,
 		APIMode:              source.APIMode,
+		Stream:               source.Stream,
 		Endpoint:             source.Endpoint,
 		APIKey:               encryptedAPIKey,
 		PrimaryModel:         source.PrimaryModel,
@@ -727,6 +729,7 @@ func (s *ChannelMonitorService) buildCheckOptions(ctx context.Context, m *Channe
 	seconds := normalizeChannelMonitorDegradedThresholdSeconds(s.probeRuntime(ctx).DegradedThresholdSeconds)
 	return &CheckOptions{
 		APIMode:           m.APIMode,
+		Stream:            m.Stream,
 		ExtraHeaders:      m.ExtraHeaders,
 		BodyOverrideMode:  m.BodyOverrideMode,
 		BodyOverride:      m.BodyOverride,
@@ -952,6 +955,9 @@ func applyMonitorUpdate(existing *ChannelMonitor, p ChannelMonitorUpdateParams) 
 	}
 	if p.Enabled != nil {
 		existing.Enabled = *p.Enabled
+	}
+	if p.Stream != nil {
+		existing.Stream = *p.Stream
 	}
 	if p.IntervalSeconds != nil {
 		if err := validateInterval(*p.IntervalSeconds); err != nil {

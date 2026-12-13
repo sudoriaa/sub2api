@@ -162,7 +162,7 @@ func TestPelicanQuestionGeneratorPreservesFrozenRandomBank(t *testing.T) {
 	}}}
 	config := questionConfig()
 	config.PromptMode = PelicanPromptModeRandom
-	frozen := freezePelicanQuestion(config, "scheduled:2026-11-12T00:00:00Z", nil)
+	frozen := builtinPelicanQuestionBank().freeze(config, "scheduled:2026-11-12T00:00:00Z", nil)
 	for i := 0; i < 3; i++ {
 		result, err := svc.prepareGroupQuestion(context.Background(), frozen)
 		require.NoError(t, err)
@@ -182,7 +182,7 @@ func TestPelicanQuestionGeneratorRefreshesActualPromptEvidence(t *testing.T) {
 			}
 			return "generated scene", nil
 		}}}
-		frozen := freezePelicanQuestion(questionConfig(), "manual-group:fixture", nil)
+		frozen := builtinPelicanQuestionBank().freeze(questionConfig(), "manual-group:fixture", nil)
 		result, err := svc.prepareGroupQuestion(context.Background(), frozen)
 		require.NoError(t, err)
 		require.Equal(t, intelligenceTestPrompt(result), result.ActualPrompt)
