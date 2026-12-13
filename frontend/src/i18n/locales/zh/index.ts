@@ -4,11 +4,9 @@
 import consoleMessages from './console'
 import core from './core'
 import admin from './admin'
-import usageContent from './usageContent'
 
 export default {
   ...core,
   ...consoleMessages,
   admin,
-  usageContent,
 }

@@ -51,6 +51,7 @@ import resources from './admin/resources'
 import channels from './admin/channels'
 const admin = { ...overview, ...resources, ...channels }
 import misc from './misc'
+import usageContent from './usageContent'
 
 import requestTiming from './requestTiming'
 import latencyObservability from './latencyObservability'
@@ -111,6 +112,7 @@ export default {
   ...channelMonitorV3,
   ...supportTickets,
   ...batchImage,
+  usageContent,
   admin,
   ...misc,
 }
