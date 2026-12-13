@@ -269,3 +269,6 @@ tools/local-worker/
 !docs/BINANCE_UID_PAYMENT.md
 
 !docs/gemini-upstream-protocols.md
+
+# Local BPS image test artifacts (runtime output, never commit)
+backend/internal/service/data/
