@@ -9,6 +9,12 @@
           <p class="subtitle">{{ t('pelicanTests.description') }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1.5">
+            <button class="btn btn-secondary inline-flex items-center gap-2" data-testid="pelican-bank-open" @click="showBank = true">
+              <Icon name="book" size="sm" />{{ t('pelicanTests.bank.title') }}
+            </button>
+            <NewFeatureBadge :notice-id="NEW_FEATURE_NOTICES.pelicanQuestionBankEditor" :user-id="auth.user?.id" />
+          </span>
           <RouterLink to="/pelican-showcase" class="btn btn-secondary inline-flex items-center gap-2">
             <Icon name="eye" size="sm" />{{ t('pelicanTests.viewShowcase') }}
           </RouterLink>
@@ -358,6 +364,8 @@
       </template>
     </BaseDialog>
 
+    <PelicanQuestionBankDialog v-if="showBank" @close="showBank = false" />
+
     <PelicanShowcaseApiDialog
       :show="showApiInfo"
       :enabled="!!settings?.enabled && settings?.api_enabled === true"
@@ -377,6 +385,10 @@
 </template>
 
 <script setup lang="ts">
+import PelicanQuestionBankDialog from '@/components/admin/account/PelicanQuestionBankDialog.vue'
+import NewFeatureBadge from '@/components/common/NewFeatureBadge.vue'
+import { NEW_FEATURE_NOTICES } from '@/constants/newFeatureNotices'
+import { useAuthStore } from '@/stores/auth'
 import PelicanPromptMode from '@/components/admin/account/PelicanPromptMode.vue'
 import PelicanQuestionSnapshot from '@/components/admin/account/PelicanQuestionSnapshot.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -427,6 +439,7 @@ const POLL_MS = 15000
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const auth = useAuthStore()
 
 const plans = ref<PelicanGroupTestPlan[]>([])
 const plansLoaded = ref(false)
@@ -443,6 +456,7 @@ const groupsLoadFailed = ref(false)
 const loading = ref(false)
 const savingSettings = ref(false)
 const showApiInfo = ref(false)
+const showBank = ref(false)
 const savingPlan = ref(false)
 const error = ref('')
 const notice = ref('')
